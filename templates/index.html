@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+
+{% block title %}Chat — AI Career Assistant{% endblock %}
+
+{% block content %}
+<div class="chat-layout">
+
+    <!-- ============================================================
+         TOP BAR: Session title + Resume upload area
+         ============================================================ -->
+    <div class="chat-topbar">
+        <div class="chat-title" id="chatTitle">
+            {% if current_session %}
+                {{ current_session.title }}
+            {% else %}
+                AI Career Assistant
+            {% endif %}
+        </div>
+
+        <!-- Resume Upload Section -->
+        <div class="resume-upload-area">
+            {% if active_resume %}
+                <div class="resume-badge" title="{{ active_resume.original_filename }}">
+                    <span>📄</span>
+                    <span class="resume-name">{{ active_resume.original_filename[:25] }}{% if active_resume.original_filename|length > 25 %}...{% endif %}</span>
+                    <span class="resume-status">✓ Active</span>
+                </div>
+            {% else %}
+                <div class="resume-badge no-resume">
+                    <span>📎</span>
+                    <span>No resume uploaded</span>
+                </div>
+            {% endif %}
+            <button class="btn-upload" onclick="document.getElementById('resumeInput').click()">
+                📤 Upload Resume
+            </button>
+            <input type="file" id="resumeInput" accept=".pdf,.txt,.docx"
+                   style="display:none" onchange="uploadResume(this)">
+        </div>
+    </div>
+
+    <!-- ============================================================
+         CHAT MESSAGES AREA
+         ============================================================ -->
+    <div class="chat-messages" id="chatMessages">
+
+        {% if not current_session %}
+        <!-- Welcome screen when no session is active -->
+        <div class="welcome-screen">
+            <div class="welcome-icon">🎯</div>
+            <h2 class="welcome-title">Welcome to AI Career Assistant</h2>
+            <p class="welcome-subtitle">
+                Upload your resume and start chatting to get personalized career advice!
+            </p>
+            <div class="quick-actions">
+                <div class="quick-action" onclick="sendQuickMessage('What are my strongest skills based on my resume?')">
+                    ⚡ Analyze my skills
+                </div>
+                <div class="quick-action" onclick="sendQuickMessage('What career paths are suitable for my background?')">
+                    🗺️ Career paths
+                </div>
+                <div class="quick-action" onclick="sendQuickMessage('Prepare me for a software engineer interview')">
+                    🎤 Interview prep
+                </div>
+                <div class="quick-action" onclick="sendQuickMessage('Create a learning roadmap for me to become a Data Scientist')">
+                    📚 Learning roadmap
+                </div>
+            </div>
+        </div>
+
+        {% else %}
+        <!-- Render existing messages -->
+        {% for message in messages %}
+        <div class="message {{ message.role.value if message.role else message.role }}">
+            <div class="message-avatar">
+                {% if message.role.value == 'user' or message.role == 'user' %}
+                    {{ user.name[0].upper() }}
+                {% else %}
+                    🤖
+                {% endif %}
+            </div>
+            <div class="message-body">
+                <div class="message-content" {% if message.role.value == 'assistant' or message.role == 'assistant' %}data-markdown="true"{% endif %}>
+                    {{ message.content }}
+                </div>
+                <div class="message-time">
+                    {{ message.created_at.strftime('%H:%M') if message.created_at else '' }}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+        {% endif %}
+
+        <!-- Typing indicator (shown while AI is thinking) -->
+        <div class="typing-indicator" id="typingIndicator" style="display:none">
+            <div class="message assistant">
+                <div class="message-avatar">🤖</div>
+                <div class="message-body">
+                    <div class="typing-dots">
+                        <span></span><span></span><span></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================
+         CHAT INPUT AREA
+         ============================================================ -->
+    <div class="chat-input-area">
+        <!-- Upload progress bar (hidden by default) -->
+        <div class="upload-progress" id="uploadProgress" style="display:none">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+            <span id="uploadStatus">Uploading resume...</span>
+        </div>
+
+        <div class="chat-input-wrapper">
+            <textarea
+                id="messageInput"
+                class="chat-input"
+                placeholder="Ask about your career, skills, resume, interview prep..."
+                rows="1"
+                onkeydown="handleKeyDown(event)"
+                oninput="autoResize(this)"
+            ></textarea>
+            <button class="btn-send" id="sendButton" onclick="sendMessage()">
+                <span id="sendIcon">➤</span>
+            </button>
+        </div>
+        <div class="input-hint">Press Enter to send • Shift+Enter for new line</div>
+    </div>
+</div>
+
+<!-- Current session ID stored for JavaScript -->
+<script>
+    let currentSessionId = {% if current_session %}{{ current_session.id }}{% else %}null{% endif %};
+
+    // Render any markdown in existing messages when page loads
+    document.addEventListener('DOMContentLoaded', function() {
+        document.querySelectorAll('[data-markdown="true"]').forEach(el => {
+            el.innerHTML = marked.parse(el.textContent);
+        });
+        scrollToBottom();
+    });
+</script>
+{% endblock %}

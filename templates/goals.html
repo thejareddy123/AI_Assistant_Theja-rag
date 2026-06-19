@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+{% block title %}Goals — AI Career Assistant{% endblock %}
+
+{% block content %}
+<div class="page-layout">
+    <div class="page-header">
+        <h1>🎯 Career Goals</h1>
+        <p class="page-subtitle">Set goals, track progress, generate AI roadmaps.</p>
+    </div>
+
+    <!-- Add Goal Form -->
+    <div class="form-card">
+        <h3>Add New Goal</h3>
+        <div class="form-stack">
+            <div class="form-row">
+                <input type="text" id="goalTitle" placeholder="Goal title (e.g., Become a Data Scientist)" class="form-input flex-grow">
+                <select id="goalType" class="form-select">
+                    <option value="career_change">Career Change</option>
+                    <option value="skill_learning">Skill Learning</option>
+                    <option value="job_search">Job Search</option>
+                    <option value="promotion">Promotion</option>
+                    <option value="education">Education/Cert</option>
+                    <option value="freelance">Freelance</option>
+                    <option value="other">Other</option>
+                </select>
+                <select id="goalPriority" class="form-select">
+                    <option value="1">🔴 High Priority</option>
+                    <option value="2">🟠 Priority 2</option>
+                    <option value="3" selected>🟡 Medium</option>
+                    <option value="4">🟢 Priority 4</option>
+                    <option value="5">⚪ Low Priority</option>
+                </select>
+            </div>
+            <div class="form-row">
+                <input type="date" id="goalDate" class="form-input" placeholder="Target date (optional)">
+                <textarea id="goalDesc" placeholder="Description (optional)" class="form-input" rows="2"></textarea>
+                <button class="btn-primary" onclick="addGoal()">+ Add Goal</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Goals List -->
+    <div id="goalsList">
+        {% if goals %}
+            {% for goal in goals %}
+            <div class="goal-card" id="goal-{{ goal.id }}">
+                <div class="goal-card-header">
+                    <div class="goal-card-left">
+                        <span class="goal-priority-dot priority-{{ goal.priority }}"></span>
+                        <h4 class="goal-card-title">{{ goal.title }}</h4>
+                        <span class="goal-type-badge">{{ goal.goal_type.value if goal.goal_type else 'other' }}</span>
+                        <span class="goal-status-badge status-{{ goal.status.value if goal.status else 'not_started' }}">
+                            {{ goal.status.value.replace('_', ' ') if goal.status else 'not started' }}
+                        </span>
+                    </div>
+                    <div class="goal-card-actions">
+                        <button class="btn-ai" onclick="generateRoadmap({{ goal.id }}, '{{ goal.title }}')">
+                            🤖 Generate Roadmap
+                        </button>
+                        <button class="btn-danger-sm" onclick="deleteGoal({{ goal.id }})">✕</button>
+                    </div>
+                </div>
+
+                {% if goal.description %}
+                <p class="goal-description">{{ goal.description }}</p>
+                {% endif %}
+
+                <!-- Progress Bar -->
+                <div class="goal-progress-section">
+                    <div class="goal-progress-bar">
+                        <div class="goal-progress-fill" style="width: {{ goal.progress_percent or 0 }}%"></div>
+                    </div>
+                    <input type="range" min="0" max="100" value="{{ goal.progress_percent or 0 }}"
+                           class="progress-slider" oninput="updateProgress({{ goal.id }}, this.value)"
+                           title="Update progress">
+                    <span class="progress-text">{{ goal.progress_percent or 0 }}%</span>
+                </div>
+
+                <!-- AI-generated roadmap (if exists) -->
+                {% if goal.roadmap %}
+                <div class="goal-roadmap">
+                    <div class="roadmap-header">📚 AI Learning Roadmap</div>
+                    <div class="roadmap-content">{{ goal.roadmap }}</div>
+                </div>
+                {% endif %}
+
+                <!-- Roadmap loading area -->
+                <div class="roadmap-loading" id="roadmap-{{ goal.id }}" style="display:none">
+                    <div class="loading-spinner">🤖 Generating your personalized roadmap...</div>
+                </div>
+                <div class="roadmap-result" id="roadmap-result-{{ goal.id }}" style="display:none"></div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="empty-state-large">
+                <div class="empty-icon">🎯</div>
+                <h3>No goals yet</h3>
+                <p>Add your first career goal above to get started!</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function addGoal() {
+    const title = document.getElementById('goalTitle').value.trim();
+    const goal_type = document.getElementById('goalType').value;
+    const priority = parseInt(document.getElementById('goalPriority').value);
+    const description = document.getElementById('goalDesc').value.trim();
+    const target_date = document.getElementById('goalDate').value || null;
+
+    if (!title) { alert('Please enter a goal title'); return; }
+
+    try {
+        const res = await fetch('/api/goals', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: USER_ID, title, goal_type, priority, description, target_date })
+        });
+
+        if (res.ok) {
+            window.location.reload();
+        } else {
+            const err = await res.json();
+            alert(err.detail || 'Error adding goal');
+        }
+    } catch (e) {
+        alert('Failed: ' + e.message);
+    }
+}
+
+async function deleteGoal(goalId) {
+    if (!confirm('Delete this goal?')) return;
+    try {
+        const res = await fetch(`/api/goals/${goalId}?user_id=${USER_ID}`, { method: 'DELETE' });
+        if (res.ok) {
+            document.getElementById(`goal-${goalId}`)?.remove();
+        }
+    } catch (e) {
+        alert('Failed: ' + e.message);
+    }
+}
+
+async function updateProgress(goalId, value) {
+    document.querySelector(`#goal-${goalId} .progress-text`).textContent = value + '%';
+    document.querySelector(`#goal-${goalId} .goal-progress-fill`).style.width = value + '%';
+
+    try {
+        await fetch(`/api/goals/${goalId}?user_id=${USER_ID}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ progress_percent: parseInt(value) })
+        });
+    } catch (e) { console.error('Progress update failed:', e); }
+}
+
+async function generateRoadmap(goalId, goalTitle) {
+    const loadingEl = document.getElementById(`roadmap-${goalId}`);
+    const resultEl = document.getElementById(`roadmap-result-${goalId}`);
+
+    loadingEl.style.display = 'block';
+    resultEl.style.display = 'none';
+
+    try {
+        const res = await fetch('/api/chat/roadmap', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: USER_ID, goal_title: goalTitle, goal_id: goalId })
+        });
+
+        const data = await res.json();
+        loadingEl.style.display = 'none';
+        resultEl.style.display = 'block';
+        resultEl.innerHTML = `
+            <div class="roadmap-header">📚 AI Learning Roadmap</div>
+            <div class="roadmap-content">${marked.parse(data.roadmap || 'Could not generate roadmap.')}</div>
+        `;
+    } catch (e) {
+        loadingEl.style.display = 'none';
+        resultEl.style.display = 'block';
+        resultEl.innerHTML = `<div class="error">Error: ${e.message}</div>`;
+    }
+}
+</script>
+{% endblock %}

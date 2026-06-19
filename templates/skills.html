@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}Skills — AI Career Assistant{% endblock %}
+
+{% block content %}
+<div class="page-layout">
+    <div class="page-header">
+        <h1>⚡ My Skills</h1>
+        <p class="page-subtitle">Track and manage your professional skills.</p>
+    </div>
+
+    <!-- Add Skill Form -->
+    <div class="form-card">
+        <h3>Add New Skill</h3>
+        <div class="form-row">
+            <input type="text" id="skillName" placeholder="Skill name (e.g., Python)" class="form-input">
+            <select id="skillLevel" class="form-select">
+                <option value="beginner">Beginner</option>
+                <option value="intermediate" selected>Intermediate</option>
+                <option value="advanced">Advanced</option>
+                <option value="expert">Expert</option>
+            </select>
+            <select id="skillCategory" class="form-select">
+                <option value="technical">Technical</option>
+                <option value="soft">Soft Skill</option>
+                <option value="tool">Tool</option>
+                <option value="domain">Domain</option>
+                <option value="language">Language</option>
+            </select>
+            <button class="btn-primary" onclick="addSkill()">+ Add Skill</button>
+        </div>
+    </div>
+
+    <!-- Skills Lists -->
+    <div class="skills-grid">
+        <!-- Technical Skills -->
+        <div class="skills-category-card">
+            <div class="category-header">
+                <span class="category-icon">💻</span>
+                <h3>Technical Skills</h3>
+                <span class="category-count" id="technicalCount">{{ technical_skills|length }}</span>
+            </div>
+            <div class="skills-list" id="technicalSkills">
+                {% for skill in technical_skills %}
+                <div class="skill-chip" id="skill-{{ skill.id }}">
+                    <span class="chip-name">{{ skill.name }}</span>
+                    <span class="chip-level level-{{ skill.level.value }}">{{ skill.level.value }}</span>
+                    <button class="chip-delete" onclick="deleteSkill({{ skill.id }})" title="Remove">✕</button>
+                </div>
+                {% endfor %}
+                {% if not technical_skills %}
+                <p class="empty-category">No technical skills yet.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Soft Skills -->
+        <div class="skills-category-card">
+            <div class="category-header">
+                <span class="category-icon">🤝</span>
+                <h3>Soft Skills</h3>
+                <span class="category-count" id="softCount">{{ soft_skills|length }}</span>
+            </div>
+            <div class="skills-list" id="softSkills">
+                {% for skill in soft_skills %}
+                <div class="skill-chip" id="skill-{{ skill.id }}">
+                    <span class="chip-name">{{ skill.name }}</span>
+                    <span class="chip-level level-{{ skill.level.value }}">{{ skill.level.value }}</span>
+                    <button class="chip-delete" onclick="deleteSkill({{ skill.id }})" title="Remove">✕</button>
+                </div>
+                {% endfor %}
+                {% if not soft_skills %}
+                <p class="empty-category">No soft skills yet.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Other Skills -->
+        <div class="skills-category-card">
+            <div class="category-header">
+                <span class="category-icon">🔧</span>
+                <h3>Tools & Other</h3>
+                <span class="category-count">{{ other_skills|length }}</span>
+            </div>
+            <div class="skills-list" id="otherSkills">
+                {% for skill in other_skills %}
+                <div class="skill-chip" id="skill-{{ skill.id }}">
+                    <span class="chip-name">{{ skill.name }}</span>
+                    <span class="chip-level level-{{ skill.level.value }}">{{ skill.level.value }}</span>
+                    <button class="chip-delete" onclick="deleteSkill({{ skill.id }})" title="Remove">✕</button>
+                </div>
+                {% endfor %}
+                {% if not other_skills %}
+                <p class="empty-category">No other skills yet.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function addSkill() {
+    const name = document.getElementById('skillName').value.trim();
+    const level = document.getElementById('skillLevel').value;
+    const category = document.getElementById('skillCategory').value;
+
+    if (!name) { alert('Please enter a skill name'); return; }
+
+    try {
+        const res = await fetch('/api/skills', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: USER_ID, name, level, category })
+        });
+
+        if (!res.ok) {
+            const err = await res.json();
+            alert(err.detail || 'Error adding skill');
+            return;
+        }
+
+        const skill = await res.json();
+        document.getElementById('skillName').value = '';
+
+        // Add chip to the right category container
+        const containerMap = {
+            technical: 'technicalSkills',
+            soft: 'softSkills',
+            tool: 'otherSkills',
+            domain: 'otherSkills',
+            language: 'otherSkills'
+        };
+        const container = document.getElementById(containerMap[category] || 'otherSkills');
+
+        // Remove "empty" message if present
+        const emptyMsg = container.querySelector('.empty-category');
+        if (emptyMsg) emptyMsg.remove();
+
+        const chip = document.createElement('div');
+        chip.className = 'skill-chip';
+        chip.id = `skill-${skill.id}`;
+        chip.innerHTML = `
+            <span class="chip-name">${skill.name}</span>
+            <span class="chip-level level-${skill.level}">${skill.level}</span>
+            <button class="chip-delete" onclick="deleteSkill(${skill.id})" title="Remove">✕</button>
+        `;
+        container.appendChild(chip);
+
+    } catch (e) {
+        alert('Failed to add skill: ' + e.message);
+    }
+}
+
+async function deleteSkill(skillId) {
+    if (!confirm('Remove this skill?')) return;
+
+    try {
+        const res = await fetch(`/api/skills/${skillId}?user_id=${USER_ID}`, { method: 'DELETE' });
+        if (res.ok) {
+            const el = document.getElementById(`skill-${skillId}`);
+            if (el) el.remove();
+        }
+    } catch (e) {
+        alert('Failed to delete skill: ' + e.message);
+    }
+}
+</script>
+{% endblock %}

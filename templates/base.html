@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}AI Career Assistant{% endblock %}</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <!-- Markdown rendering for AI responses -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+</head>
+<body>
+
+<!-- ============================================================
+     SIDEBAR NAVIGATION
+     Always visible on left side. Shows sessions list + nav links.
+     ============================================================ -->
+<div class="sidebar" id="sidebar">
+
+    <!-- App Logo / Brand -->
+    <div class="sidebar-header">
+        <div class="brand">
+            <span class="brand-icon">🎯</span>
+            <span class="brand-name">CareerBot AI</span>
+        </div>
+        <button class="sidebar-toggle" onclick="toggleSidebar()" title="Toggle sidebar">☰</button>
+    </div>
+
+    <!-- Main Navigation Links -->
+    <nav class="sidebar-nav">
+        <a href="/" class="nav-link {% if page == 'chat' %}active{% endif %}">
+            <span class="nav-icon">💬</span>
+            <span class="nav-text">Chat</span>
+        </a>
+        <a href="/dashboard" class="nav-link {% if page == 'dashboard' %}active{% endif %}">
+            <span class="nav-icon">📊</span>
+            <span class="nav-text">Dashboard</span>
+        </a>
+        <a href="/skills" class="nav-link {% if page == 'skills' %}active{% endif %}">
+            <span class="nav-icon">⚡</span>
+            <span class="nav-text">Skills</span>
+        </a>
+        <a href="/goals" class="nav-link {% if page == 'goals' %}active{% endif %}">
+            <span class="nav-icon">🎯</span>
+            <span class="nav-text">Goals</span>
+        </a>
+    </nav>
+
+    <!-- New Chat Button -->
+    <div class="sidebar-action">
+        <button class="btn-new-chat" onclick="createNewSession()">
+            <span>＋</span> New Chat
+        </button>
+    </div>
+
+    <!-- Chat Sessions List (only shown on chat page) -->
+    {% if page == 'chat' %}
+    <div class="sessions-section">
+        <div class="sessions-label">Recent Chats</div>
+        <div class="sessions-list" id="sessionsList">
+            {% if sessions %}
+                {% for session in sessions %}
+                <div class="session-item {% if current_session and current_session.id == session.id %}active{% endif %}"
+                     onclick="loadSession({{ session.id }})">
+                    <span class="session-title">{{ session.title[:40] }}{% if session.title|length > 40 %}...{% endif %}</span>
+                    <span class="session-count">{{ session.message_count }}</span>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="sessions-empty">No chats yet.<br>Start a new conversation!</div>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- User Profile at bottom of sidebar -->
+    <div class="sidebar-footer">
+        <div class="user-info">
+            <div class="user-avatar">{{ user.name[0].upper() if user else 'U' }}</div>
+            <div class="user-details">
+                <div class="user-name">{{ user.name if user else 'User' }}</div>
+                <div class="user-email">{{ user.email if user else '' }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================
+     MAIN CONTENT AREA
+     Each page renders its content here via Jinja2 blocks.
+     ============================================================ -->
+<div class="main-content" id="mainContent">
+    {% block content %}{% endblock %}
+</div>
+
+<!-- Global JavaScript -->
+<script>
+    // Demo user ID (in production this comes from auth)
+    const USER_ID = {{ user.id if user else 1 }};
+
+    // Toggle sidebar open/closed on mobile
+    function toggleSidebar() {
+        document.getElementById('sidebar').classList.toggle('collapsed');
+        document.getElementById('mainContent').classList.toggle('expanded');
+    }
+</script>
+
+<script src="/static/js/app.js"></script>
+{% block scripts %}{% endblock %}
+
+</body>
+</html>
